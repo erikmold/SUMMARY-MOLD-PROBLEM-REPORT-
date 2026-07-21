@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="id" class="">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moriroku Mold Log System</title>
+    
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React and Babel CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 9999px;
+            border: 2px solid #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+            border: 2px solid #f8fafc;
+        }
+
+        /* Print layout optimization */
+        @media print {
+            body {
+                background-color: white !important;
+                color: black !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                display: block !important;
+                width: 100% !important;
+                padding: 10px !important;
+            }
+            @page {
+                size: landscape;
+                margin: 0.5cm;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #000 !important;
+                padding: 4px !important;
+                font-size: 8px !important;
+                color: black !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        const TRANSLATIONS = {
+            id: {
+                title: "MORIROKU MOLD LOG SYSTEM",
+                subtitle: "Ringkasan Laporan Masalah, KPI Target, & Pelacakan Customer",
+                dashboard: "Dashboard & KPI",
+                logList: "Log Masalah",
+                inputProblem: "Input Masalah",
+                editProblem: "Edit Laporan Masalah",
+                print: "Cetak Standar",
+                totalProblem: "Total Masalah Mold",
+                allDatabase: "Seluruh database",
+                kpiTarget: "KPI Zero Downtime",
+                kpiSub: "Bulan tercapai target",
+                mttr: "Rata-rata MTTR",
+                mttrSub: "Mean Time to Repair",
+                accDowntime: "Akumulasi Downtime",
+                accSub: "Keseluruhan downtime",
+                searchPlaceholder: "Cari No Report, Part, Phenomena, Model...",
+                allCategory: "Semua Kategori Masalah",
+                allStatus: "Semua Status",
+                resetFilter: "Reset Filter",
+                reportPart: "No. Report / Part & Customer",
+                category: "Kategori Masalah",
+                phenomena: "Phenomena (Gejala)",
+                rootCause: "Akar Masalah (5-Why)",
+                responsibility: "Tanggung Jawab",
+                actionPic: "Tindakan & PIC",
+                repairDuration: "Durasi Repair",
+                status: "Status",
+                action: "Aksi",
+                allResp: "Semua Tanggung Jawab",
+                whyTitle: "Analisis 5-Why (Root Cause)",
+                whyDesc: "Analisis mengapa kerusakan terjadi hingga menemukan akar masalah utama.",
+                why1: "Why 1: Mengapa gejala terjadi pertama kali?",
+                why2: "Why 2: Mengapa hal tersebut terjadi?",
+                why3: "Why 3: Mengapa hal kedua terjadi?",
+                why4: "Why 4: Mengapa hal ketiga terjadi?",
+                why5: "Why 5: Mengapa hal keempat terjadi? (Akar Masalah Utama)",
+                tempAction: "Temporary Action",
+                tempPic: "Temporary PIC",
+                permAction: "Permanent Action",
+                permPic: "Permanent PIC",
+                repairRange: "Rentang Waktu Repair (Downtime Calculation)",
+                start: "Mulai",
+                end: "Selesai",
+                save: "Simpan Laporan",
+                cancel: "Batal",
+                deleteConfirmTitle: "Hapus Laporan Mold",
+                deleteConfirmDesc: "Apakah Anda yakin ingin menghapus log ini? Tindakan tidak bisa dibatalkan.",
+                kpiExplainTitle: "Mengapa Target Zero Downtime Penting?",
+                kpiExplainDesc: "Satu menit downtime pada cetakan mold dapat menghentikan seluruh jalur masprod (produksi massal). Setiap pencapaian target berarti nol kerugian produksi. Klik salah satu bulan di atas untuk memfilter log masalah pada bulan terkait.",
+                toastSuccessAdd: "Laporan Mold Baru Berhasil Ditambahkan!",
+                toastSuccessEdit: "Laporan Mold Berhasil Diperbarui!",
+                toastSuccessDelete: "Laporan Berhasil Dihapus!",
+                toastDateError: "Kesalahan: Waktu selesai tidak boleh sebelum waktu mulai!",
+                responsibilityOpts: ["Internal MTIN", "External MTIN", "Vendor"],
+                statusOpts: ["Open", "In Progress", "Closed"],
+                viewDetail: "Lihat Rincian 5-Why",
+                hideDetail: "Sembunyikan Rincian",
+                kpiTrackerTitle: "Pelacak KPI Target Management",
+                kpiTrackerSub: "Target resmi dari Management: ZERO DOWN-TIME per bulan berjalan",
+                kpiPerfect: "Target Sempurna Tercapai!",
+                kpiMissed: "Diperlukan Tindakan Preventif",
+                customer: "Pelanggan / Brand",
+                model: "Model Kendaraan",
+                allCustomer: "Semua Brand Customer",
+                selectedMonthBanner: "Menampilkan log masalah untuk bulan:",
+                loginTitle: "Login Sistem",
+                usernamePlaceholder: "Masukkan Username",
+                passwordPlaceholder: "Masukkan Password",
+                loginBtn: "Masuk",
+                logoutBtn: "Keluar",
+                loginErrorMsg: "Username atau password salah!"
+            },
+            en: {
+                title: "MORIROKU MOLD LOG SYSTEM",
+                subtitle: "Problem Summary Report, KPI Targets & Customer Tracking",
+                dashboard: "Dashboard & KPI",
+                logList: "Problem Logs",
+                inputProblem: "Input Problem",
+                editProblem: "Edit Problem Report",
+                print: "Standard Print",
+                totalProblem: "Total Mold Problems",
+                allDatabase: "Full database",
+                kpiTarget: "Zero Downtime KPI",
+                kpiSub: "Months achieving target",
+                mttr: "Average MTTR",
+                mttrSub: "Mean Time to Repair",
+                accDowntime: "Accumulated Downtime",
+                accSub: "Overall downtime",
+                searchPlaceholder: "Search No Report, Part, Phenomena, Model...",
+                allCategory: "All Problem Categories",
+                allStatus: "All Statuses",
+                resetFilter: "Reset Filter",
+                reportPart: "Report No. / Part & Customer",
+                category: "Problem Category",
+                phenomena: "Phenomena (Symptom)",
+                rootCause: "Root Cause (5-Why)",
+                responsibility: "Responsibility",
+                actionPic: "Action & PIC",
+                repairDuration: "Repair Duration",
+                status: "Status",
+                action: "Action",
+                allResp: "All Responsibilities",
+                whyTitle: "5-Why Analysis (Root Cause)",
+                whyDesc: "Analyze why the breakdown happened down to the ultimate root cause.",
+                why1: "Why 1: Why did the immediate symptom occur?",
+                why2: "Why 2: Why did the first reason occur?",
+                why3: "Why 3: Why did the second reason occur?",
+                why4: "Why 4: Why did the third reason occur?",
+                why5: "Why 5: Why did the fourth reason occur? (Ultimate Root Cause)",
+                tempAction: "Temporary Action",
+                tempPic: "Temporary PIC",
+                permAction: "Permanent Action",
+                permPic: "Permanent PIC",
+                repairRange: "Repair Time Window (Downtime Calculation)",
+                start: "Start",
+                end: "Finish",
+                save: "Save Report",
+                cancel: "Cancel",
+                deleteConfirmTitle: "Delete Mold Log",
+                deleteConfirmDesc: "Are you sure you want to delete this log? This action cannot be undone.",
+                kpiExplainTitle: "Why Zero Downtime Target Matters?",
+                kpiExplainDesc: "One minute of mold downtime can halt the entire mass production line. Every achieved green block prevents major production losses. Click any monthly card above to filter problem logs for that specific month.",
+                toastSuccessAdd: "New Mold Report Successfully Added!",
+                toastSuccessEdit: "Mold Report Successfully Updated!",
+                toastSuccessDelete: "Report Successfully Deleted!",
+                toastDateError: "Error: End time cannot be before start time!",
+                responsibilityOpts: ["Internal MTIN", "External MTIN", "Vendor"],
+                statusOpts: ["Open", "In Progress", "Closed"],
+                viewDetail: "View 5-Why Details",
+                hideDetail: "Hide Details",
+                kpiTrackerTitle: "Management KPI Target Tracker",
+                kpiTrackerSub: "Official Management Target: ZERO DOWNTIME for the current month",
+                kpiPerfect: "Perfect Target Achieved!",
+                kpiMissed: "Preventative Action Required",
+                customer: "Customer / Brand",
+                model: "Vehicle Model",
+                allCustomer: "All Customer Brands",
+                selectedMonthBanner: "Showing problem logs for month:",
+                loginTitle: "System Login",
+                usernamePlaceholder: "Enter Username",
+                passwordPlaceholder: "Enter Password",
+                loginBtn: "Login",
+                logoutBtn: "Logout",
+                loginErrorMsg: "Invalid username or password!"
+            },
+            ja: {
+                title: "森六金型ログシステム",
+                subtitle: "不具合サマリーレポート、KPI目標、顧客トラッキング",
+                dashboard: "ダッシュボードとKPI",
+                logList: "不具合履歴",
+                inputProblem: "不具合入力",
+                editProblem: "不具合報告の編集",
+                print: "標準印刷",
+                totalProblem: "総不具合件数",
+                allDatabase: "全データベース",
+                kpiTarget: "ゼロダウンタイムKPI",
+                kpiSub: "目標達成月数",
+                mttr: "平均MTTR",
+                mttrSub: "平均修復時間",
+                accDowntime: "累積ダウンタイム",
+                accSub: "総ダウンタイム",
+                searchPlaceholder: "レポート番号、型番、不具合現象、モデルで検索...",
+                allCategory: "全不具合カテゴリ",
+                allStatus: "全ステータス",
+                resetFilter: "フィルターリセット",
+                reportPart: "レポート番号 / パーツ名 & 顧客",
+                category: "不具合カテゴリ",
+                phenomena: "現象 (初期症状)",
+                rootCause: "根本原因 (なぜなぜ分析 5-Why)",
+                responsibility: "責任帰属",
+                actionPic: "対策＆担当",
+                repairDuration: "修理期間",
+                status: "ステータス",
+                action: "操作",
+                allResp: "すべての責任帰属",
+                whyTitle: "なぜなぜ分析 (5-Why)",
+                whyDesc: "不具合が起きた原因から、根本原因に行き着くまで段階的に分析します。",
+                why1: "なぜ 1: なぜこの不具合が直接発生したか？",
+                why2: "なぜ 2: なぜそれが発生したか？",
+                why3: "なぜ 3: なぜその原因が起きたか？",
+                why4: "なぜ 4: なぜそれが起きたか？",
+                why5: "なぜ 5: なぜそれが起きたか？ (最終根本原因)",
+                tempAction: "暫定処置",
+                tempPic: "暫定処置 担当",
+                permAction: "恒久対策",
+                permPic: "恒久対策 担当",
+                repairRange: "修理時間範囲 (ダウンタイム計算用)",
+                start: "開始日時",
+                end: "完了日時",
+                save: "レポートを保存",
+                cancel: "キャンセル",
+                deleteConfirmTitle: "金型ログの削除",
+                deleteConfirmDesc: "本当にこのログを削除しますか？この操作は取り消せません。",
+                kpiExplainTitle: "なぜゼロダウンタイム目標が重要か？",
+                kpiExplainDesc: "金型の一分間のダウンタイムは、量産ライン全体を停止させる可能性があります。緑の月は、生産損失を防いだことを意味します。上の各月カードをクリックすると、対象月の不具合をフィルタリングできます。",
+                toastSuccessAdd: "新規不具合レポートが追加されました！",
+                toastSuccessEdit: "不具合レポートが更新されました！",
+                toastSuccessDelete: "不具合レポートが削除されました！",
+                toastDateError: "エラー：修理完了時間は開始時間より前には設定できません！",
+                responsibilityOpts: ["Internal MTIN", "External MTIN", "Vendor"],
+                statusOpts: ["Open", "In Progress", "Closed"],
+                viewDetail: "なぜなぜ分析の詳細を見る",
+                hideDetail: "詳細を隠す",
+                kpiTrackerTitle: "経営陣KPI目標トラッカー",
+                kpiTrackerSub: "経営目標：当月のダウンタイム「ゼロ」維持",
+                kpiPerfect: "完璧な目標達成！",
+                kpiMissed: "予防保全対策が必要",
+                customer: "顧客 / ブランド",
+                model: "車両モデル",
+                allCustomer: "全顧客ブランド",
+                selectedMonthBanner: "対象月の不具合ログ表示中:",
+                loginTitle: "システムログイン",
+                usernamePlaceholder: "ユーザー名を入力",
+                passwordPlaceholder: "パスワードを入力",
+                loginBtn: "ログイン",
+                logoutBtn: "ログアウト",
+                loginErrorMsg: "ユーザー名またはパスワードが無効です！"
+            }
+        };
+
+        const PROBLEM_CATEGORIES = [
+            "Abnormal Part / Defect",
+            "Keausan Mekanis (Slider/Ejector)",
+            "White Mark / Material Double Inject",
+            "Heater Broken (HRS / Hot Runner)",
+            "Mold Damage / Kerusakan Cetakan",
+            "Lain-lain / Others"
+        ];
+
+        const CUSTOMER_BRANDS = [
+            "Honda",
+            "Toyota",
+            "Suzuki",
+            "Mitsubishi",
+            "Daihatsu",
+            "Nissan",
+            "Hyundai",
+            "Mazda",
+            "Subaru",
+            "Isuzu",
+            "Yamaha",
+            "Kawasaki",
+            "Other Maker"
+        ];
+
+        const INITIAL_MOLD_DATA = [
+            {
+                id: "1",
+                no_report: "T/MLD/26001",
+                part_name: "Base Fr Grille JUR",
+                part_no: "71121-TG4-1700",
+                occur_date: "2026-02-08",
+                customer: "Honda",
+                model: "Brio RS",
+                problem_category: "Abnormal Part / Defect",
+                phenomena: "Bagian samping bawah abnormal / defect",
+                why1: "Punching area bergeser akibat getaran mekanis mesin yang konstan.",
+                why2: "Baut pengunci guide pin terlonggar secara perlahan.",
+                why3: "Tidak adanya locking washer anti-getaran pada dudukan baut.",
+                why4: "Spesifikasi pemasangan standar tidak mewajibkan penggunaan ring pengunci.",
+                why5: "Kurangnya kriteria engineering review untuk cetakan yang menerima getaran dinamis tinggi.",
+                responsibility: "Internal MTIN", 
+                temp_action: "Modifikasi gap punching area oleh Yudi/U",
+                temp_pic: "Yudi/U",
+                perm_action: "Maintenance menyeluruh oleh All Team Mold Maintenance",
+                perm_pic: "All Team Mold Maintenance",
+                repair_start_date: "2026-02-11",
+                repair_start_time: "08:30",
+                repair_finish_date: "2026-02-11",
+                repair_finish_time: "10:30",
+                status: "Closed"
+            },
+            {
+                id: "2",
+                no_report: "1/MLD/2/1002",
+                part_name: "VISOR METER",
+                part_no: "77200-TSA-KO10 20",
+                occur_date: "2026-02-15",
+                customer: "Toyota",
+                model: "Avanza Veloz",
+                problem_category: "Keausan Mekanis (Slider/Ejector)",
+                phenomena: "Visor Meter JUB Mold Abnormal, Eestar Otak",
+                why1: "Slider macet ketika siklus penarikan balik ejector plate.",
+                why2: "Suhu operasional melebihi batas toleransi tanpa sistem pelumasan optimal.",
+                why3: "Gemuk pelumas (grease) menguap dan mengering lebih awal dari jadwal PM.",
+                why4: "Jadwal preventive maintenance menggunakan interval bulanan yang statis.",
+                why5: "PM belum disinkronisasikan secara dinamis dengan stroke counter total mesin.",
+                responsibility: "Vendor",
+                temp_action: "Perbaikan darurat mold slider",
+                temp_pic: "Yudi Ugi",
+                perm_action: "Overhaul sistem mold ejector",
+                perm_pic: "All Team Mold Maintenance",
+                repair_start_date: "2026-02-15",
+                repair_start_time: "13:00",
+                repair_finish_date: "2026-02-15",
+                repair_finish_time: "14:00",
+                status: "Closed"
+            },
+            {
+                id: "3",
+                no_report: "1/MLD/2/1003",
+                part_name: "CTR LOWER COVER IGN",
+                part_no: "77211-XYZ-K001",
+                occur_date: "2026-03-02",
+                customer: "Suzuki",
+                model: "Ertiga Hybrid",
+                problem_category: "White Mark / Material Double Inject",
+                phenomena: "PART TERDAPAT WHITE MARK DIAKIBATKAN ADA SISA MATERIAL YANG DOUBLE INJECT",
+                why1: "Adanya tumpahan sisa material plastik (flashing) di area penekanan mold.",
+                why2: "Core pin terangkat saat injeksi material kedua dimulai.",
+                why3: "Tekanan balik balik hidrolik pin berfluktuasi saat running masprod.",
+                why4: "Seal silinder hidrolik mengalami degradasi termal akibat suhu fluida tinggi.",
+                why5: "Tidak dipasangnya penukar panas (oil cooler) pelumas hidrolik tambahan pada jalur sirkuit.",
+                responsibility: "Internal MTIN",
+                temp_action: "Pembersihan sisa material dan set ulang gap punching area",
+                temp_pic: "Team Maker",
+                perm_action: "Modifikasi core pin & perbaikan rutin mingguan",
+                perm_pic: "All Team Mold Maintenance",
+                repair_start_date: "2026-03-23",
+                repair_start_time: "13:30",
+                repair_finish_date: "2026-03-24",
+                repair_finish_time: "14:00",
+                status: "Closed"
+            },
+            {
+                id: "4",
+                no_report: "1/MLD/2/11004",
+                part_name: "GARN BUMPER AIR / KA",
+                part_no: "71105-TG4-K000",
+                occur_date: "2026-03-06",
+                customer: "Mitsubishi",
+                model: "Xpander Ultimate",
+                problem_category: "Heater Broken (HRS / Hot Runner)",
+                phenomena: "Heater Broken (Hot Runner System / HRS) pada saat Masprod, temperatur H5 Drop/Dingin",
+                why1: "Zona kontrol temperatur H5 tidak mendeteksi kenaikan panas (dingin).",
+                why2: "Elemen kumparan pemanas internal putus total.",
+                why3: "Terjadi korosi elektrokimia yang merusak kawat resistansi pemanas.",
+                why4: "Cairan kondensasi udara dingin eksternal menetes ke sela-sela heater block.",
+                why5: "Penutup isolasi luar tidak terpasang rapat setelah inspeksi rutin yang lalu.",
+                responsibility: "External MTIN",
+                temp_action: "Pengecekan perkabelan heater box",
+                temp_pic: "Maint Team",
+                perm_action: "Ganti Heater Baru (Change New Heater)",
+                perm_pic: "Mtz Team",
+                repair_start_date: "2026-03-06",
+                repair_start_time: "13:00",
+                repair_finish_date: "2026-03-09",
+                repair_finish_time: "15:00",
+                status: "Closed"
+            }
+        ];
+
+        const Icons = {
+            Plus: () => (
+                <svg className="w-5 h-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+            ),
+            Edit: () => (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            ),
+            Trash: () => (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+            ),
+            Search: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            ),
+            Printer: () => (
+                <svg className="w-5 h-5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+            ),
+            CheckCircle: () => (
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            ),
+            AlertTriangle: () => (
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            ),
+            Clock: () => (
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            ),
+            Database: () => (
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+                </svg>
+            ),
+            Sun: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 7a5 5 0 100 10 5 5 0 000-10z" />
+                </svg>
+            ),
+            Moon: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+            ),
+            TrendingUp: () => (
+                <svg className="w-6 h-6 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+            ),
+            Globe: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 002 2h1.5a1.5 1.5 0 001.5-1.5V9a2 2 0 00-2-2h-3M22.4 12a10 10 0 11-20 0 10 10 0 0120 0z" />
+                </svg>
+            ),
+            CheckCircleFilled: () => (
+                <svg className="w-4 h-4 text-emerald-500 inline mr-1" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+            ),
+            CrossCircleFilled: () => (
+                <svg className="w-4 h-4 text-rose-500 inline mr-1" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                </svg>
+            ),
+            ArrowDown: () => (
+                <svg className="w-4 h-4 text-slate-400 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 13l-7 7-7-7m14-6l-7 7-7-7" />
+                </svg>
+            ),
+            Logout: () => (
+                <svg className="w-4 h-4 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+            ),
+            Lock: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+            ),
+            User: () => (
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+            )
+        };
+
+        function App() {
+            const [isAuthenticated, setIsAuthenticated] = useState(false);
+            const [loginUsername, setLoginUsername] = useState('');
+            const [loginPassword, setLoginPassword] = useState('');
+            const [loginError, setLoginError] = useState('');
+
+            const [logs, setLogs] = useState(() => {
+                const saved = localStorage.getItem('mold_problem_logs_v4');
+                if (saved) {
+                    try {
+                        const parsed = JSON.parse(saved);
+                        // Migration fallback: Ensure all logs have complete properties including mapping old temp_maker to temp_pic
+                        return parsed.map(log => {
+                            const tempPicValue = log.temp_pic || log.temp_maker || '';
+                            const mappedLog = { ...log, temp_pic: tempPicValue };
+                            delete mappedLog.temp_maker; // Clean up legacy key
+
+                            return {
+                                customer: mappedLog.customer || 'Honda',
+                                model: mappedLog.model || 'Brio',
+                                why1: mappedLog.why1 || mappedLog.root_cause || '',
+                                why2: mappedLog.why2 || '',
+                                why3: mappedLog.why3 || '',
+                                why4: mappedLog.why4 || '',
+                                why5: mappedLog.why5 || mappedLog.root_cause || '',
+                                problem_category: mappedLog.problem_category || 'Abnormal Part / Defect',
+                                ...mappedLog
+                            };
+                        });
+                    } catch (e) {
+                        return INITIAL_MOLD_DATA;
+                    }
+                }
+                return INITIAL_MOLD_DATA;
+            });
+
+            const [darkMode, setDarkMode] = useState(() => {
+                const saved = localStorage.getItem('dark_mode');
+                return saved === 'true';
+            });
+
+            const [lang, setLang] = useState(() => {
+                const saved = localStorage.getItem('app_lang');
+                return saved || 'id';
+            });
+
+            const t = TRANSLATIONS[lang];
+
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (loginUsername === 'MOLDMAINTENANCE' && loginPassword === 'mtinmold') {
+                    setIsAuthenticated(true);
+                    setLoginError('');
+                    setLoginUsername('');
+                    setLoginPassword('');
+                } else {
+                    setLoginError(t.loginErrorMsg);
+                }
+            };
+
+            const handleLogout = () => {
+                setIsAuthenticated(false);
+            };
+
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [searchTerm, setSearchTerm] = useState('');
+            const [statusFilter, setStatusFilter] = useState('All');
+            const [responsibilityFilter, setResponsibilityFilter] = useState('All');
+            const [categoryFilter, setCategoryFilter] = useState('All');
+            const [customerFilter, setCustomerFilter] = useState('All');
+            const [selectedMonth, setSelectedMonth] = useState(null); 
+            
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [editingLog, setEditingLog] = useState(null);
+            const [toastMessage, setToastMessage] = useState(null);
+            const [expanded5Why, setExpanded5Why] = useState({});
+
+            const [deleteConfirmation, setDeleteConfirmation] = useState({
+                isOpen: false,
+                targetId: null,
+                partName: ''
+            });
+
+            const [formState, setFormState] = useState({
+                no_report: '',
+                part_name: '',
+                part_no: '',
+                occur_date: '',
+                customer: 'Honda',
+                model: '',
+                problem_category: 'Abnormal Part / Defect',
+                phenomena: '',
+                why1: '',
+                why2: '',
+                why3: '',
+                why4: '',
+                why5: '',
+                responsibility: 'Internal MTIN',
+                temp_action: '',
+                temp_pic: '', // Replaced temp_maker
+                perm_action: '',
+                perm_pic: '',
+                repair_start_date: '',
+                repair_start_time: '',
+                repair_finish_date: '',
+                repair_finish_time: '',
+                status: 'Open'
+            });
+
+            useEffect(() => {
+                localStorage.setItem('mold_problem_logs_v4', JSON.stringify(logs));
+            }, [logs]);
+
+            useEffect(() => {
+                localStorage.setItem('dark_mode', darkMode);
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            }, [darkMode]);
+
+            useEffect(() => {
+                localStorage.setItem('app_lang', lang);
+            }, [lang]);
+
+            const showToast = (message) => {
+                setToastMessage(message);
+                setTimeout(() => {
+                    setToastMessage(null);
+                }, 4000);
+            };
+
+            const toggle5Why = (id) => {
+                setExpanded5Why(prev => ({
+                    ...prev,
+                    [id]: !prev[id]
+                }));
+            };
+
+            const stats = useMemo(() => {
+                const total = logs.length;
+                const open = logs.filter(l => l.status === 'Open').length;
+                const inProgress = logs.filter(l => l.status === 'In Progress').length;
+                const closed = logs.filter(l => l.status === 'Closed').length;
+
+                let totalRepairHours = 0;
+                let countedRepairs = 0;
+
+                logs.forEach(log => {
+                    if (log.repair_start_date && log.repair_finish_date) {
+                        const startStr = `${log.repair_start_date}T${log.repair_start_time || '00:00'}`;
+                        const finishStr = `${log.repair_finish_date}T${log.repair_finish_time || '00:00'}`;
+                        
+                        // Safe check for Invalid Date parses to prevent NaN propagation
+                        const start = Date.parse(startStr);
+                        const finish = Date.parse(finishStr);
+
+                        if (!isNaN(start) && !isNaN(finish)) {
+                            const diffMs = finish - start;
+                            if (diffMs > 0) {
+                                const hours = diffMs / (1000 * 60 * 60);
+                                totalRepairHours += hours;
+                                countedRepairs++;
+                            }
+                        }
+                    }
+                });
+
+                const mttr = countedRepairs > 0 ? (totalRepairHours / countedRepairs).toFixed(1) : "0.0";
+
+                const internal = logs.filter(l => l.responsibility && l.responsibility.includes('Internal')).length;
+                const external = logs.filter(l => l.responsibility && l.responsibility.includes('External')).length;
+                const vendor = logs.filter(l => l.responsibility === 'Vendor').length;
+
+                const categoryCounts = {};
+                PROBLEM_CATEGORIES.forEach(cat => categoryCounts[cat] = 0);
+                logs.forEach(log => {
+                    const cat = log.problem_category || "Lain-lain / Others";
+                    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+                });
+
+                // Generate Monthly Downtime Matrix for target KPI (Standard current year is 2026)
+                const monthlyDowntime = {};
+                const monthsList = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+                const currentYear = "2026";
+                
+                monthsList.forEach(m => {
+                    monthlyDowntime[`${currentYear}-${m}`] = 0;
+                });
+
+                logs.forEach(log => {
+                    if (log.occur_date && log.repair_start_date && log.repair_finish_date) {
+                        const dateYear = log.occur_date.substring(0, 4);
+                        const dateMonth = log.occur_date.substring(5, 7);
+                        const key = `${dateYear}-${dateMonth}`;
+
+                        const start = Date.parse(`${log.repair_start_date}T${log.repair_start_time || '00:00'}`);
+                        const finish = Date.parse(`${log.repair_finish_date}T${log.repair_finish_time || '00:00'}`);
+                        
+                        if (!isNaN(start) && !isNaN(finish)) {
+                            const diffMs = finish - start;
+                            if (diffMs > 0) {
+                                const hours = diffMs / (1000 * 60 * 60);
+                                if (monthlyDowntime[key] !== undefined) {
+                                    monthlyDowntime[key] += hours;
+                                } else if (dateYear === currentYear) {
+                                    monthlyDowntime[key] = hours;
+                                }
+                            }
+                        }
+                    }
+                });
+
+                let achievedMonthsCount = 0;
+                monthsList.forEach(m => {
+                    const key = `${currentYear}-${m}`;
+                    if (monthlyDowntime[key] === 0) {
+                        achievedMonthsCount++;
+                    }
+                });
+
+                const kpiSuccessRate = ((achievedMonthsCount / 12) * 100).toFixed(0);
+
+                return { 
+                    total, open, inProgress, closed, mttr, 
+                    internal, external, vendor, categoryCounts, 
+                    monthlyDowntime, kpiSuccessRate, achievedMonthsCount, currentYear,
+                    totalDowntimeHours: totalRepairHours.toFixed(1)
+                };
+            }, [logs]);
+
+            const filteredLogs = useMemo(() => {
+                return logs.filter(log => {
+                    const searchLower = searchTerm.toLowerCase();
+                    const matchesSearch = 
+                        log.no_report.toLowerCase().includes(searchLower) ||
+                        log.part_name.toLowerCase().includes(searchLower) ||
+                        log.part_no.toLowerCase().includes(searchLower) ||
+                        log.phenomena.toLowerCase().includes(searchLower) ||
+                        (log.model && log.model.toLowerCase().includes(searchLower)) ||
+                        (log.why5 && log.why5.toLowerCase().includes(searchLower));
+
+                    const matchesStatus = statusFilter === 'All' || log.status === statusFilter;
+                    const matchesResp = responsibilityFilter === 'All' || log.responsibility === responsibilityFilter;
+                    const matchesCategory = categoryFilter === 'All' || log.problem_category === categoryFilter;
+                    const matchesCustomer = customerFilter === 'All' || log.customer === customerFilter;
+                    
+                    let matchesMonth = true;
+                    if (selectedMonth && log.occur_date) {
+                        matchesMonth = log.occur_date.startsWith(selectedMonth);
+                    }
+
+                    return matchesSearch && matchesStatus && matchesResp && matchesCategory && matchesCustomer && matchesMonth;
+                });
+            }, [logs, searchTerm, statusFilter, responsibilityFilter, categoryFilter, customerFilter, selectedMonth]);
+
+            const handleOpenAddModal = () => {
+                setEditingLog(null);
+                setFormState({
+                    no_report: `T/MLD/26${1000 + logs.length + 1}`,
+                    part_name: '',
+                    part_no: '',
+                    occur_date: new Date().toISOString().split('T')[0],
+                    customer: 'Honda',
+                    model: '',
+                    problem_category: 'Abnormal Part / Defect',
+                    phenomena: '',
+                    why1: '',
+                    why2: '',
+                    why3: '',
+                    why4: '',
+                    why5: '',
+                    responsibility: 'Internal MTIN',
+                    temp_action: '',
+                    temp_pic: '', // Replaced temp_maker
+                    perm_action: '',
+                    perm_pic: '',
+                    repair_start_date: new Date().toISOString().split('T')[0],
+                    repair_start_time: '08:00',
+                    repair_finish_date: new Date().toISOString().split('T')[0],
+                    repair_finish_time: '12:00',
+                    status: 'Open'
+                });
+                setIsModalOpen(true);
+            };
+
+            const handleOpenEditModal = (log) => {
+                setEditingLog(log);
+                setFormState({
+                    customer: 'Honda',
+                    model: '',
+                    problem_category: 'Abnormal Part / Defect',
+                    why1: '', why2: '', why3: '', why4: '', why5: '',
+                    ...log
+                });
+                setIsModalOpen(true);
+            };
+
+            const triggerDeleteConfirm = (id, name) => {
+                setDeleteConfirmation({
+                    isOpen: true,
+                    targetId: id,
+                    partName: name
+                });
+            };
+
+            const executeDeleteLog = () => {
+                const id = deleteConfirmation.targetId;
+                setLogs(prev => prev.filter(l => l.id !== id));
+                showToast(t.toastSuccessDelete);
+                setDeleteConfirmation({ isOpen: false, targetId: null, partName: '' });
+            };
+
+            const handleMonthClick = (yearMonthStr) => {
+                setSelectedMonth(yearMonthStr);
+                setActiveTab('logs');
+                showToast(`${t.selectedMonthBanner} ${yearMonthStr}`);
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+
+                const start = Date.parse(`${formState.repair_start_date}T${formState.repair_start_time}`);
+                const finish = Date.parse(`${formState.repair_finish_date}T${formState.repair_finish_time}`);
+
+                if (isNaN(start) || isNaN(finish) || finish < start) {
+                    showToast(t.toastDateError);
+                    return;
+                }
+
+                if (editingLog) {
+                    setLogs(prev => prev.map(item => item.id === editingLog.id ? { ...formState, id: editingLog.id } : item));
+                    showToast(t.toastSuccessEdit);
+                } else {
+                    const newLog = {
+                        ...formState,
+                        id: Date.now().toString()
+                    };
+                    setLogs(prev => [newLog, ...prev]);
+                    showToast(t.toastSuccessAdd);
+                }
+                setIsModalOpen(false);
+            };
+
+            const handlePrint = () => {
+                window.print();
+            };
+
+            const getMonthName = (num) => {
+                const names = {
+                    id: ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"],
+                    en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+                    ja: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"]
+                };
+                return names[lang][parseInt(num, 10) - 1];
+            };
+
+            if (!isAuthenticated) {
+                return (
+                    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center items-center p-4 transition-colors relative">
+                        <div className="absolute top-6 right-6 flex items-center gap-3 bg-white dark:bg-slate-900 p-2 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800">
+                            <div className="flex items-center gap-1.5 p-1">
+                                <Icons.Globe />
+                                <select
+                                    value={lang}
+                                    onChange={(e) => setLang(e.target.value)}
+                                    className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-300 focus:outline-none border-none pr-2 cursor-pointer"
+                                >
+                                    <option value="id" className="dark:bg-slate-900">ID</option>
+                                    <option value="en" className="dark:bg-slate-900">EN</option>
+                                    <option value="ja" className="dark:bg-slate-900">JP (日本語)</option>
+                                </select>
+                            </div>
+                            <button
+                                onClick={() => setDarkMode(!darkMode)}
+                                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition duration-200 text-slate-600 dark:text-slate-300"
+                                aria-label="Toggle theme"
+                            >
+                                {darkMode ? <Icons.Sun /> : <Icons.Moon />}
+                            </button>
+                        </div>
+
+                        <div className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/60 dark:border-slate-800 p-8 sm:p-10 space-y-8">
+                            <div className="text-center space-y-3">
+                                <img 
+                                    src="Screenshot 2026-07-17 210620.jpg" 
+                                    alt="Moriroku Logo" 
+                                    onError={(e) => { e.target.onerror = null; e.target.src = "https://placehold.co/400x200/ffffff/1e293b?text=MORIROKU"; }}
+                                    className="h-20 w-auto mx-auto object-contain rounded-xl shadow-sm mb-2 bg-white p-2" 
+                                />
+                                <h2 className="text-2xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">{t.loginTitle}</h2>
+                                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium px-4">{t.subtitle}</p>
+                            </div>
+                            
+                            <form onSubmit={handleLogin} className="space-y-5">
+                                {loginError && (
+                                    <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 rounded-xl text-xs font-bold flex items-center gap-2.5 animate-pulse">
+                                        <Icons.AlertTriangle /> <span>{loginError}</span>
+                                    </div>
+                                )}
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Username</label>
+                                    <div className="relative">
+                                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                                            <Icons.User />
+                                        </span>
+                                        <input 
+                                            type="text" 
+                                            value={loginUsername} 
+                                            onChange={e => setLoginUsername(e.target.value)} 
+                                            required 
+                                            placeholder={t.usernamePlaceholder} 
+                                            className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition" 
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Password</label>
+                                    <div className="relative">
+                                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                                            <Icons.Lock />
+                                        </span>
+                                        <input 
+                                            type="password" 
+                                            value={loginPassword} 
+                                            onChange={e => setLoginPassword(e.target.value)} 
+                                            required 
+                                            placeholder={t.passwordPlaceholder} 
+                                            className="w-full pl-11 pr-4 py-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white transition" 
+                                        />
+                                    </div>
+                                </div>
+                                <button type="submit" className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-600/20 transition-all duration-200 mt-4">
+                                    {t.loginBtn}
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen">
+                    
+                    {toastMessage && (
+                        <div className="fixed top-5 right-5 z-50 flex items-center bg-teal-600 text-white px-6 py-3 rounded-xl shadow-2xl transition-all duration-300 animate-bounce">
+                            <span className="font-semibold text-sm mr-2">Info:</span> {toastMessage}
+                        </div>
+                    )}
+
+                    {deleteConfirmation.isOpen && (
+                        <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/60 dark:bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 text-center">
+                                <div className="text-rose-500 flex justify-center mb-4">
+                                    <Icons.AlertTriangle />
+                                </div>
+                                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t.deleteConfirmTitle}</h3>
+                                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                                    {t.deleteConfirmDesc} <span className="font-bold text-slate-700 dark:text-slate-300">"{deleteConfirmation.partName}"</span>
+                                </p>
+                                <div className="flex gap-3 justify-center">
+                                    <button
+                                        onClick={() => setDeleteConfirmation({ isOpen: false, targetId: null, partName: '' })}
+                                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition"
+                                    >
+                                        {t.cancel}
+                                    </button>
+                                    <button
+                                        onClick={executeDeleteLog}
+                                        className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition"
+                                    >
+                                        {lang === "id" ? "Hapus" : lang === "ja" ? "削除" : "Delete"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <header className="no-print border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm sticky top-0 z-30 transition-colors duration-200">
+                        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+                            
+                            <div className="flex items-center gap-3">
+                                <img 
+                                    src="Screenshot 2026-07-17 210620.jpg" 
+                                    alt="Moriroku Logo" 
+                                    onError={(e) => { e.target.onerror = null; e.target.src = "https://placehold.co/400x200/ffffff/1e293b?text=MORIROKU"; }}
+                                    className="h-12 w-auto object-contain rounded-lg bg-white p-1 shadow-sm" 
+                                />
+                                <div>
+                                    <h1 className="text-xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 dark:from-white dark:to-slate-300 bg-clip-text text-transparent">
+                                        {t.title}
+                                    </h1>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.subtitle}</p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
+                                
+                                <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                                    <button
+                                        onClick={() => setActiveTab('dashboard')}
+                                        className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 ${
+                                            activeTab === 'dashboard' 
+                                                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-sky-400 shadow'
+                                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                                        }`}
+                                    >
+                                        <Icons.TrendingUp />
+                                        <span>{t.dashboard}</span>
+                                    </button>
+                                    <button
+                                        onClick={() => setActiveTab('logs')}
+                                        className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 ${
+                                            activeTab === 'logs' 
+                                                ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-sky-400 shadow'
+                                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                                        }`}
+                                    >
+                                        <Icons.Database />
+                                        <span>{t.logList} ({filteredLogs.length})</span>
+                                    </button>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                                    <Icons.Globe />
+                                    <select
+                                        value={lang}
+                                        onChange={(e) => setLang(e.target.value)}
+                                        className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-300 focus:outline-none border-none pr-2 cursor-pointer"
+                                    >
+                                        <option value="id" className="dark:bg-slate-900">ID</option>
+                                        <option value="en" className="dark:bg-slate-900">EN</option>
+                                        <option value="ja" className="dark:bg-slate-900">JP (日本語)</option>
+                                    </select>
+                                </div>
+
+                                <button
+                                    onClick={() => setDarkMode(!darkMode)}
+                                    className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition duration-200 text-slate-600 dark:text-slate-300"
+                                    aria-label="Toggle theme"
+                                >
+                                    {darkMode ? <Icons.Sun /> : <Icons.Moon />}
+                                </button>
+
+                                <button
+                                    onClick={handlePrint}
+                                    className="flex items-center gap-2 bg-slate-600 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl font-semibold shadow-md transition duration-200 text-xs"
+                                >
+                                    <Icons.Printer />
+                                    <span className="hidden sm:inline">{t.print}</span>
+                                </button>
+
+                                <button
+                                    onClick={handleOpenAddModal}
+                                    className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white px-3.5 py-2 rounded-xl font-semibold shadow-lg shadow-indigo-600/20 transition duration-200 text-xs"
+                                >
+                                    <Icons.Plus />
+                                    <span>{t.inputProblem}</span>
+                                </button>
+
+                                <button
+                                    onClick={handleLogout}
+                                    className="flex items-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/50 dark:hover:bg-rose-900 dark:text-rose-400 px-3.5 py-2 rounded-xl font-semibold transition duration-200 text-xs ml-1"
+                                >
+                                    <Icons.Logout />
+                                    <span className="hidden sm:inline">{t.logoutBtn}</span>
+                                </button>
+
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 no-print">
+
+                        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                            
+                            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex items-center justify-between transition-colors">
+                                <div>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t.totalProblem}</p>
+                                    <h3 className="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">{stats.total}</h3>
+                                    <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">{t.allDatabase}</p>
+                                </div>
+                                <div className="bg-sky-50 dark:bg-sky-950/40 p-3 rounded-2xl text-sky-600 dark:text-sky-400">
+                                    <Icons.Database />
+                                </div>
+                            </div>
+
+                            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex items-center justify-between transition-colors">
+                                <div>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t.kpiTarget}</p>
+                                    <h3 className={`text-2xl font-extrabold mt-2 ${Number(stats.kpiSuccessRate) === 100 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                                        {stats.kpiSuccessRate}%
+                                    </h3>
+                                    <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">
+                                        {stats.achievedMonthsCount} / 12 {t.kpiSub}
+                                    </p>
+                                </div>
+                                <div className={`p-3 rounded-2xl ${Number(stats.kpiSuccessRate) === 100 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'}`}>
+                                    <Icons.TrendingUp />
+                                </div>
+                            </div>
+
+                            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex items-center justify-between transition-colors">
+                                <div>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t.mttr}</p>
+                                    <h3 className="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">{stats.mttr} <span className="text-sm font-semibold">Hours</span></h3>
+                                    <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">{t.mttrSub}</p>
+                                </div>
+                                <div className="bg-purple-50 dark:bg-purple-950/40 p-3 rounded-2xl text-purple-600 dark:text-purple-400">
+                                    <Icons.Clock />
+                                </div>
+                            </div>
+
+                            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex items-center justify-between transition-colors">
+                                <div>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t.accDowntime}</p>
+                                    <h3 className="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">{stats.totalDowntimeHours} <span className="text-xs font-normal text-slate-405">Hours</span></h3>
+                                    <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">{t.accSub}</p>
+                                </div>
+                                <div className="bg-rose-50 dark:bg-rose-950/40 p-3 rounded-2xl text-rose-600 dark:text-rose-400">
+                                    <Icons.AlertTriangle />
+                                </div>
+                            </div>
+
+                        </section>
+
+                        {activeTab === 'dashboard' && (
+                            <div className="space-y-8">
+                                
+                                <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 transition-colors">
+                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4 mb-6">
+                                        <div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="h-3 w-3 rounded-full bg-indigo-600 dark:bg-sky-500 animate-ping"></span>
+                                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.kpiTrackerTitle}</h2>
+                                            </div>
+                                            <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">{t.kpiTrackerSub} ({stats.currentYear})</p>
+                                        </div>
+                                        <div className="px-4 py-2 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800 text-xs font-semibold">
+                                            Status: {Number(stats.kpiSuccessRate) === 100 ? (
+                                                <span className="text-emerald-500 font-bold"><Icons.CheckCircleFilled /> {t.kpiPerfect}</span>
+                                            ) : (
+                                                <span className="text-amber-500 font-bold"><Icons.AlertTriangle /> {t.kpiMissed}</span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                                        {[
+                                            { num: "01" },
+                                            { num: "02" },
+                                            { num: "03" },
+                                            { num: "04" },
+                                            { num: "05" },
+                                            { num: "06" },
+                                            { num: "07" },
+                                            { num: "08" },
+                                            { num: "09" },
+                                            { num: "10" },
+                                            { num: "11" },
+                                            { num: "12" }
+                                        ].map(m => {
+                                            const key = `${stats.currentYear}-${m.num}`;
+                                            const downtime = stats.monthlyDowntime[key] || 0;
+                                            const isAchieved = downtime === 0;
+
+                                            return (
+                                                <div 
+                                                    key={m.num} 
+                                                    onClick={() => handleMonthClick(key)}
+                                                    className={`p-4 rounded-xl border cursor-pointer transform hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between h-32 ${
+                                                        isAchieved 
+                                                            ? 'bg-emerald-50/45 dark:bg-emerald-950/15 border-emerald-200/50 dark:border-emerald-900/40 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/30' 
+                                                            : 'bg-rose-50/45 dark:bg-rose-950/15 border-rose-200/50 dark:border-rose-900/40 hover:bg-rose-100/60 dark:hover:bg-rose-900/30'
+                                                    }`}
+                                                    title={`Klik untuk melihat detail masalah bulan ${getMonthName(m.num)}`}
+                                                >
+                                                    <div className="flex justify-between items-start">
+                                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{getMonthName(m.num)}</span>
+                                                        <span className="text-[9px] font-mono font-bold text-slate-405">{m.num}/{stats.currentYear}</span>
+                                                    </div>
+                                                    
+                                                    <div className="my-2">
+                                                        <div className="text-[10px] text-slate-500">Downtime:</div>
+                                                        <div className={`text-lg font-black mt-0.5 ${isAchieved ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                                            {downtime.toFixed(1)} <span className="text-xs font-normal text-slate-500">Hr</span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-center text-[9px] font-bold">
+                                                        {isAchieved ? (
+                                                            <span className="text-emerald-600 dark:text-emerald-400 flex items-center">
+                                                                <Icons.CheckCircleFilled /> KPI OK
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-rose-600 dark:text-rose-400 flex items-center">
+                                                                <Icons.CrossCircleFilled /> Missed Target
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <div className="mt-6 p-4 rounded-xl bg-indigo-50/50 dark:bg-slate-950 border border-indigo-100/50 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 leading-relaxed flex items-start gap-2.5">
+                                        <span className="text-lg">📢</span>
+                                        <div>
+                                            <strong className="text-indigo-900 dark:text-sky-300 font-semibold">{t.kpiExplainTitle}</strong>
+                                            <p className="mt-0.5">{t.kpiExplainDesc}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                                    
+                                    <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between transition-colors">
+                                        <div>
+                                            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                                                {lang === 'id' ? "Analisis Frekuensi Jenis Masalah" : lang === 'ja' ? "不具合カテゴリの頻度分析" : "Problem Category Frequency Analysis"}
+                                            </h3>
+                                            <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">
+                                                {lang === 'id' ? "Menampilkan kategori problem yang paling sering terjadi pada cetakan mold." : lang === 'ja' ? "金型で最も頻発する不具合カテゴリを集計表示しています。" : "Displays the most frequent mold problems recorded."}
+                                            </p>
+                                        </div>
+
+                                        <div className="space-y-4 my-6">
+                                            {PROBLEM_CATEGORIES.map(category => {
+                                                const count = stats.categoryCounts[category] || 0;
+                                                const maxCount = Math.max(...Object.values(stats.categoryCounts), 1);
+                                                const percentage = ((count / maxCount) * 100).toFixed(0);
+
+                                                return (
+                                                    <div key={category} className="space-y-1.5">
+                                                        <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                                            <span className="truncate pr-4">{category}</span>
+                                                            <span className="font-bold text-indigo-600 dark:text-sky-400 whitespace-nowrap">{count} Case(s)</span>
+                                                        </div>
+                                                        <div className="w-full h-3 bg-slate-100 dark:bg-slate-950 rounded-full overflow-hidden">
+                                                            <div 
+                                                                className="h-full bg-gradient-to-r from-indigo-500 to-sky-500 rounded-full transition-all duration-1000"
+                                                                style={{ width: `${percentage}%` }}
+                                                            ></div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-[11px] text-slate-400 flex justify-between">
+                                            <span>System Log Auto-calc active</span>
+                                            <span className="font-semibold text-slate-500 dark:text-slate-300">Total: {stats.total}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 flex flex-col justify-between transition-colors">
+                                        <div>
+                                            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                                                {lang === 'id' ? "Distribusi Penanggung Jawab" : lang === 'ja' ? "責任所在の分布図" : "Responsibility Breakdown"}
+                                            </h3>
+                                            <p className="text-xs text-slate-505 dark:text-slate-400 mt-1">
+                                                {lang === 'id' ? "Pembagian penanganan kasus perbaikan cetakan mold." : lang === 'ja' ? "金型補修の担当（社内/外部/ベンダー）別の割合です。" : "Shows proportion of mold maintenance resolved by different parties."}
+                                            </p>
+                                        </div>
+
+                                        <div className="flex flex-col sm:flex-row items-center gap-8 my-6">
+                                            <div className="relative w-40 h-40">
+                                                <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                                                    <path
+                                                        className="text-slate-100 dark:text-slate-800"
+                                                        stroke="currentColor"
+                                                        strokeWidth="4"
+                                                        fill="none"
+                                                        d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                    />
+                                                    
+                                                    {stats.total > 0 && (
+                                                        <path
+                                                            className="text-indigo-500"
+                                                            stroke="currentColor"
+                                                            strokeWidth="4"
+                                                            strokeDasharray={`${((stats.internal / stats.total) * 100).toFixed(0)}, 100`}
+                                                            fill="none"
+                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                        />
+                                                    )}
+
+                                                    {stats.total > 0 && (
+                                                        <path
+                                                            className="text-amber-500"
+                                                            stroke="currentColor"
+                                                            strokeWidth="4"
+                                                            strokeDasharray={`${(((stats.external + stats.vendor) / stats.total) * 100).toFixed(0)}, 100`}
+                                                            strokeDashoffset={`-${((stats.internal / stats.total) * 100).toFixed(0)}`}
+                                                            fill="none"
+                                                            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                        />
+                                                    )}
+                                                </svg>
+                                                <div className="absolute inset-0 flex flex-col justify-center items-center text-center">
+                                                    <span className="text-2xl font-black text-slate-800 dark:text-white">{stats.total}</span>
+                                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Logs</span>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-4 flex-1 w-full">
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-2 text-xs font-semibold">
+                                                        <span className="w-3.5 h-3.5 rounded bg-indigo-500"></span>
+                                                        <span className="text-slate-600 dark:text-slate-300">Internal MTIN</span>
+                                                    </div>
+                                                    <span className="text-xs font-bold text-slate-800 dark:text-white">{stats.internal} ({stats.total > 0 ? ((stats.internal / stats.total) * 100).toFixed(0) : 0}%)</span>
+                                                </div>
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-2 text-xs font-semibold">
+                                                        <span className="w-3.5 h-3.5 rounded bg-amber-500"></span>
+                                                        <span className="text-slate-600 dark:text-slate-300 font-medium">External / Vendor</span>
+                                                    </div>
+                                                    <span className="text-xs font-bold text-slate-800 dark:text-white">{stats.external + stats.vendor} ({stats.total > 0 ? (((stats.external + stats.vendor) / stats.total) * 100).toFixed(0) : 0}%)</span>
+                                                </div>
+                                                <p className="text-[10px] text-slate-500 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800">
+                                                    {lang === 'id' ? "Sebagian besar masalah diselesaikan secara internal untuk efisiensi biaya." : lang === 'ja' ? "コスト削減のため、ほとんどの金型問題は社内チームによって迅速に解決されています。" : "Most issues are resolved internally by our MTIN engineers to keep repairs cost-effective."}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="border-t border-slate-100 dark:border-slate-800 pt-4 text-center">
+                                            <button 
+                                                onClick={() => setActiveTab('logs')}
+                                                className="text-xs font-bold text-indigo-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5"
+                                            >
+                                                {lang === 'id' ? "Lihat Seluruh Database Log" : lang === 'ja' ? "不具合履歴リストに移動" : "View Entire Database Logs"} &rarr;
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+                        )}
+
+                        {activeTab === 'logs' && (
+                            <div className="space-y-6">
+                                
+                                <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4 transition-colors">
+                                    <div className="flex justify-between items-center">
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{lang === 'id' ? "Saring & Cari Laporan" : lang === 'ja' ? "検索＆フィルター" : "Filter & Search Reports"}</h4>
+                                        {selectedMonth && (
+                                            <span className="text-xs bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold px-3 py-1 rounded-full flex items-center gap-2">
+                                                <span>{t.selectedMonthBanner} <strong>{selectedMonth}</strong></span>
+                                                <button 
+                                                    onClick={() => setSelectedMonth(null)} 
+                                                    className="font-bold text-rose-500 hover:text-rose-700 text-sm"
+                                                    title="Hapus filter bulan"
+                                                >
+                                                    &times;
+                                                </button>
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                                        
+                                        <div className="relative lg:col-span-2">
+                                            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                                <Icons.Search />
+                                            </span>
+                                            <input
+                                                type="text"
+                                                placeholder={t.searchPlaceholder}
+                                                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                                value={searchTerm}
+                                                onChange={(e) => setSearchTerm(e.target.value)}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <select
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium cursor-pointer"
+                                                value={categoryFilter}
+                                                onChange={(e) => setCategoryFilter(e.target.value)}
+                                            >
+                                                <option value="All">{t.allCategory}</option>
+                                                {PROBLEM_CATEGORIES.map(cat => (
+                                                    <option key={cat} value={cat}>{cat}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <select
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium cursor-pointer"
+                                                value={customerFilter}
+                                                onChange={(e) => setCustomerFilter(e.target.value)}
+                                            >
+                                                <option value="All">{t.allCustomer}</option>
+                                                {CUSTOMER_BRANDS.map(brand => (
+                                                    <option key={brand} value={brand}>{brand}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <select
+                                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium cursor-pointer"
+                                                value={statusFilter}
+                                                onChange={(e) => setStatusFilter(e.target.value)}
+                                            >
+                                                <option value="All">{t.allStatus}</option>
+                                                {t.statusOpts.map(st => (
+                                                    <option key={st} value={st}>{st}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <button
+                                                onClick={() => { setSearchTerm(''); setStatusFilter('All'); setResponsibilityFilter('All'); setCategoryFilter('All'); setCustomerFilter('All'); setSelectedMonth(null); }}
+                                                className="w-full py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-semibold transition duration-150 text-xs"
+                                            >
+                                                {t.resetFilter}
+                                            </button>
+                                        </div>
+
+                                    </div>
+                                </section>
+
+                                <section className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 overflow-hidden transition-colors">
+                                    
+                                    <div className="hidden lg:block overflow-x-auto">
+                                        <table className="w-full text-left border-collapse">
+                                            <thead>
+                                                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800">
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.reportPart}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.category}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.phenomena}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.rootCause}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.responsibility}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.actionPic}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.repairDuration}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">{t.status}</th>
+                                                    <th className="py-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider text-right">{t.action}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
+                                                {filteredLogs.length === 0 ? (
+                                                    <tr>
+                                                        <td colSpan="9" className="py-8 text-center text-slate-500 font-medium">No mold logs matching filter criteria found.</td>
+                                                    </tr>
+                                                ) : (
+                                                    filteredLogs.map((log) => {
+                                                        const startStr = log.repair_start_date ? `${log.repair_start_date} ${log.repair_start_time || ''}` : '';
+                                                        const finishStr = log.repair_finish_date ? `${log.repair_finish_date} ${log.repair_finish_time || ''}` : '';
+                                                        const isExpanded = !!expanded5Why[log.id];
+
+                                                        return (
+                                                            <React.Fragment key={log.id}>
+                                                                <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-950/25 transition">
+                                                                    <td className="py-4 px-4">
+                                                                        <div className="font-bold text-indigo-600 dark:text-sky-400 text-xs">{log.no_report}</div>
+                                                                        <div className="text-slate-900 dark:text-white font-bold text-xs mt-1">{log.part_name}</div>
+                                                                        <div className="text-slate-400 text-[10px] font-mono mt-0.5">{log.part_no}</div>
+                                                                        
+                                                                        <div className="mt-2 flex items-center gap-1.5">
+                                                                            <span className="text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-semibold px-2 py-0.5 rounded">
+                                                                                {log.customer || 'Honda'}
+                                                                            </span>
+                                                                            {log.model && (
+                                                                                <span className="text-[10px] bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2 py-0.5 rounded font-medium">
+                                                                                    {log.model}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="py-4 px-4">
+                                                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block max-w-[140px] truncate" title={log.problem_category}>
+                                                                            {log.problem_category || "Others"}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 max-w-[180px] text-xs font-medium text-slate-800 dark:text-slate-200 break-words">
+                                                                        {log.phenomena}
+                                                                    </td>
+                                                                    
+                                                                    <td className="py-4 px-4 max-w-[220px] text-xs">
+                                                                        <div className="text-slate-600 dark:text-slate-400 font-semibold break-words">
+                                                                            {log.why5 || log.root_cause || "-"}
+                                                                        </div>
+                                                                        <button 
+                                                                            onClick={() => toggle5Why(log.id)}
+                                                                            className="text-[10px] text-indigo-600 dark:text-sky-400 hover:underline font-bold flex items-center gap-1 mt-1.5 focus:outline-none"
+                                                                        >
+                                                                            <span>{isExpanded ? t.hideDetail : t.viewDetail}</span>
+                                                                            <span className="font-sans font-normal">{isExpanded ? '▲' : '▼'}</span>
+                                                                        </button>
+                                                                    </td>
+
+                                                                    <td className="py-4 px-4">
+                                                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                                                                            log.responsibility && log.responsibility.includes('Internal') 
+                                                                                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' 
+                                                                                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                                                                        }`}>
+                                                                            {log.responsibility}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-xs space-y-1">
+                                                                        <div>
+                                                                            <span className="font-bold text-slate-400">Temp:</span>{' '}
+                                                                            <span className="text-slate-700 dark:text-slate-300">{log.temp_action || '-'}</span>{' '}
+                                                                            <span className="italic text-slate-400 text-[10px]">({log.temp_pic})</span>
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="font-bold text-slate-400">Perm:</span>{' '}
+                                                                            <span className="text-slate-700 dark:text-slate-300">{log.perm_action || '-'}</span>{' '}
+                                                                            <span className="italic text-slate-400 text-[10px]">({log.perm_pic})</span>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-xs font-medium whitespace-nowrap">
+                                                                        <div className="text-slate-800 dark:text-slate-200">Start: {startStr}</div>
+                                                                        <div className="text-slate-505 dark:text-slate-400 mt-0.5">End: {finishStr}</div>
+                                                                    </td>
+                                                                    <td className="py-4 px-4">
+                                                                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                                                                            log.status === 'Closed' 
+                                                                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                                                                : log.status === 'In Progress'
+                                                                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
+                                                                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                                                                        }`}>
+                                                                            {log.status}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td className="py-4 px-4 text-right">
+                                                                        <div className="flex items-center justify-end gap-1.5">
+                                                                            <button
+                                                                                onClick={() => handleOpenEditModal(log)}
+                                                                                className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:hover:bg-indigo-900/50 dark:text-indigo-300 transition"
+                                                                                title="Edit Log"
+                                                                            >
+                                                                                <Icons.Edit />
+                                                                            </button>
+                                                                            <button
+                                                                                onClick={() => triggerDeleteConfirm(log.id, log.part_name)}
+                                                                                className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950 dark:hover:bg-rose-900/50 dark:text-rose-300 transition"
+                                                                                title="Delete Log"
+                                                                            >
+                                                                                <Icons.Trash />
+                                                                            </button>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+
+                                                                {isExpanded && (
+                                                                    <tr className="bg-slate-50/70 dark:bg-slate-950/40">
+                                                                        <td colSpan="9" className="py-4 px-6 border-l-4 border-indigo-500">
+                                                                            <div className="max-w-4xl space-y-3">
+                                                                                <h5 className="text-xs font-bold text-indigo-600 dark:text-sky-400 uppercase tracking-wider flex items-center gap-1">
+                                                                                    <span>🔍</span> {t.whyTitle} ({log.no_report})
+                                                                                </h5>
+                                                                                <div className="grid grid-cols-1 md:grid-cols-5 gap-3 pt-1">
+                                                                                    {[
+                                                                                        { label: "Why 1", val: log.why1 },
+                                                                                        { label: "Why 2", val: log.why2 },
+                                                                                        { label: "Why 3", val: log.why3 },
+                                                                                        { label: "Why 4", val: log.why4 },
+                                                                                        { label: "Why 5", val: log.why5, highlight: true }
+                                                                                    ].map((step, idx) => (
+                                                                                        <div 
+                                                                                            key={idx} 
+                                                                                            className={`p-3 rounded-xl border flex flex-col justify-between ${
+                                                                                                step.highlight 
+                                                                                                    ? 'bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200 dark:border-indigo-900' 
+                                                                                                    : 'bg-white dark:bg-slate-900 border-slate-150 dark:border-slate-800'
+                                                                                            }`}
+                                                                                        >
+                                                                                            <div>
+                                                                                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                                                                                    step.highlight 
+                                                                                                        ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200' 
+                                                                                                        : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                                                                }`}>
+                                                                                                    {step.label}
+                                                                                                </span>
+                                                                                                <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                                                                                                    {step.val || (idx === 4 ? log.root_cause : "-")}
+                                                                                                </p>
+                                                                                            </div>
+                                                                                            {idx < 4 && (
+                                                                                                <div className="text-center md:hidden pt-2">
+                                                                                                    <Icons.ArrowDown />
+                                                                                                </div>
+                                                                                            )}
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                )}
+                                                            </React.Fragment>
+                                                        );
+                                                    })
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div className="block lg:hidden divide-y divide-slate-200 dark:divide-slate-800">
+                                        {filteredLogs.length === 0 ? (
+                                            <div className="p-8 text-center text-slate-505 font-medium">No mold logs matching filter criteria found.</div>
+                                        ) : (
+                                            filteredLogs.map(log => {
+                                                const isExpanded = !!expanded5Why[log.id];
+                                                return (
+                                                    <div key={log.id} className="p-5 space-y-4">
+                                                        <div className="flex justify-between items-start">
+                                                            <div>
+                                                                <div className="font-bold text-indigo-600 dark:text-sky-400 text-xs">{log.no_report}</div>
+                                                                <h4 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">{log.part_name}</h4>
+                                                                <p className="text-xs text-slate-400 font-mono">{log.part_no}</p>
+                                                                
+                                                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                                                    <span className="text-[10px] bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 font-semibold px-2 py-0.5 rounded">
+                                                                        {log.customer || 'Honda'}
+                                                                    </span>
+                                                                    {log.model && (
+                                                                        <span className="text-[10px] bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-2 py-0.5 rounded font-medium">
+                                                                        {log.model}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                            <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                                                                log.status === 'Closed' 
+                                                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400'
+                                                                    : log.status === 'In Progress'
+                                                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400'
+                                                                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
+                                                            }`}>
+                                                                {log.status}
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                                            <div>
+                                                                <span className="font-bold text-slate-405 block">{t.category}:</span>
+                                                                <span className="font-semibold text-slate-700 dark:text-slate-300">{log.problem_category || "General / Others"}</span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="font-bold text-slate-405 block">{t.responsibility}:</span>
+                                                                <span className="font-semibold text-slate-700 dark:text-slate-300">{log.responsibility}</span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="text-xs space-y-1.5">
+                                                            <div>
+                                                                <span className="font-bold text-slate-405 block">{t.phenomena}:</span>
+                                                                <span className="text-slate-800 dark:text-slate-200 font-semibold">{log.phenomena}</span>
+                                                            </div>
+                                                            
+                                                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                                                                <span className="font-bold text-slate-405 block">{t.rootCause}:</span>
+                                                                <span className="text-slate-800 dark:text-slate-200 block">{log.why5 || log.root_cause || '-'}</span>
+                                                                
+                                                                <button 
+                                                                    onClick={() => toggle5Why(log.id)}
+                                                                    className="text-xs text-indigo-600 dark:text-sky-400 hover:underline font-bold mt-2 inline-flex items-center gap-1 focus:outline-none"
+                                                                >
+                                                                    <span>{isExpanded ? t.hideDetail : t.viewDetail}</span>
+                                                                    <span>{isExpanded ? '▲' : '▼'}</span>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        {isExpanded && (
+                                                            <div className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+                                                                <div className="text-xs font-bold text-indigo-600 dark:text-sky-400">{t.whyTitle}</div>
+                                                                <div className="space-y-2 text-xs">
+                                                                    <div><span className="font-bold text-slate-405">Why 1:</span> <span className="dark:text-slate-300">{log.why1 || "-"}</span></div>
+                                                                    <div><span className="font-bold text-slate-405">Why 2:</span> <span className="dark:text-slate-300">{log.why2 || "-"}</span></div>
+                                                                    <div><span className="font-bold text-slate-405">Why 3:</span> <span className="dark:text-slate-300">{log.why3 || "-"}</span></div>
+                                                                    <div><span className="font-bold text-slate-405">Why 4:</span> <span className="dark:text-slate-300">{log.why4 || "-"}</span></div>
+                                                                    <div><span className="font-bold text-slate-405">Why 5:</span> <span className="font-semibold text-slate-800 dark:text-slate-200">{log.why5 || log.root_cause || "-"}</span></div>
+                                                                </div>
+                                                            </div>
+                                                        )}
+
+                                                        <div className="text-xs space-y-2 bg-slate-50 dark:bg-slate-950/20 p-3 rounded-xl border border-slate-100 dark:border-slate-800/50">
+                                                            <div>
+                                                                <span className="font-bold text-slate-450 block">{t.tempAction}:</span>
+                                                                <span className="text-slate-700 dark:text-slate-300">{log.temp_action || '-'} <span className="italic">({log.temp_pic})</span></span>
+                                                            </div>
+                                                            <div>
+                                                                <span className="font-bold text-slate-450 block">{t.permAction}:</span>
+                                                                <span className="text-slate-700 dark:text-slate-300">{log.perm_action || '-'} <span className="italic">({log.perm_pic})</span></span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-slate-800">
+                                                            <span className="text-[10px] text-slate-400">Start: {log.repair_start_date} {log.repair_start_time}</span>
+                                                            <div className="flex items-center gap-2">
+                                                                <button
+                                                                    onClick={() => handleOpenEditModal(log)}
+                                                                    className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:hover:bg-indigo-900 dark:text-indigo-300 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                                                                >
+                                                                    {lang === "id" ? "Ubah" : lang === "ja" ? "編集" : "Edit"}
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => triggerDeleteConfirm(log.id, log.part_name)}
+                                                                    className="bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950 dark:hover:bg-rose-900/50 dark:text-rose-300 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                                                                >
+                                                                    {lang === "id" ? "Hapus" : lang === "ja" ? "削除" : "Delete"}
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+
+                                </section>
+
+                            </div>
+                        )}
+
+                    </main>
+
+                    {isModalOpen && (
+                        <div className="fixed inset-0 z-50 overflow-y-auto no-print bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+                            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 transition-colors">
+                                
+                                <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                                        {editingLog ? t.editProblem : t.inputProblem}
+                                    </h3>
+                                    <button 
+                                        onClick={() => setIsModalOpen(false)}
+                                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-2xl font-bold font-sans"
+                                    >
+                                        &times;
+                                    </button>
+                                </div>
+
+                                <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                                    
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">No. Report</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                placeholder="Contoh: T/MLD/26001"
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium"
+                                                value={formState.no_report}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, no_report: e.target.value }))}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{lang === 'id' ? "Tanggal Kejadian" : lang === 'ja' ? "発生日時" : "Occur Date"}</label>
+                                            <input
+                                                type="date"
+                                                required
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                                value={formState.occur_date}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, occur_date: e.target.value }))}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t.customer}</label>
+                                            <select
+                                                required
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-semibold text-indigo-600 dark:text-sky-400 cursor-pointer"
+                                                value={formState.customer}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, customer: e.target.value }))}
+                                            >
+                                                {CUSTOMER_BRANDS.map(brand => (
+                                                    <option key={brand} value={brand} className="dark:bg-slate-900">{brand}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t.model}</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                placeholder="Contoh: Brio RS / Avanza Veloz"
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                                value={formState.model}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, model: e.target.value }))}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Part Name</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                placeholder="Contoh: Base Fr Grille JUR"
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                                value={formState.part_name}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, part_name: e.target.value }))}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Part No.</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                placeholder="Contoh: 71121-TG4-1700"
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                                value={formState.part_no}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, part_no: e.target.value }))}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t.category}</label>
+                                        <select
+                                            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-semibold text-indigo-600 dark:text-sky-400 cursor-pointer"
+                                            value={formState.problem_category}
+                                            onChange={(e) => setFormState(prev => ({ ...prev, problem_category: e.target.value }))}
+                                        >
+                                            {PROBLEM_CATEGORIES.map(cat => (
+                                                <option key={cat} value={cat} className="dark:bg-slate-900">{cat}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t.phenomena}</label>
+                                        <textarea
+                                            required
+                                            rows="2"
+                                            placeholder="Tuliskan detail defect / abnormal..."
+                                            className="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                                            value={formState.phenomena}
+                                            onChange={(e) => setFormState(prev => ({ ...prev, phenomena: e.target.value }))}
+                                        />
+                                    </div>
+
+                                    <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
+                                        <div>
+                                            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                                <span>🛠️</span> {t.whyTitle}
+                                            </h4>
+                                            <p className="text-xs text-slate-400 mt-1">{t.whyDesc}</p>
+                                        </div>
+
+                                        <div className="space-y-4 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200/50 dark:border-slate-850">
+                                            
+                                            <div className="space-y-1.5">
+                                                <label className="block text-xs font-bold text-slate-400">{t.why1}</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-850 bg-white dark:bg-slate-900 text-xs focus:outline-none text-slate-900 dark:text-white"
+                                                    value={formState.why1}
+                                                    onChange={(e) => setFormState(prev => ({ ...prev, why1: e.target.value }))}
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="block text-xs font-bold text-slate-400">{t.why2}</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-855 bg-white dark:bg-slate-900 text-xs focus:outline-none text-slate-900 dark:text-white"
+                                                    value={formState.why2}
+                                                    onChange={(e) => setFormState(prev => ({ ...prev, why2: e.target.value }))}
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="block text-xs font-bold text-slate-400">{t.why3}</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-855 bg-white dark:bg-slate-900 text-xs focus:outline-none text-slate-900 dark:text-white"
+                                                    value={formState.why3}
+                                                    onChange={(e) => setFormState(prev => ({ ...prev, why3: e.target.value }))}
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="block text-xs font-bold text-slate-400">{t.why4}</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-855 bg-white dark:bg-slate-900 text-xs focus:outline-none text-slate-900 dark:text-white"
+                                                    value={formState.why4}
+                                                    onChange={(e) => setFormState(prev => ({ ...prev, why4: e.target.value }))}
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="block text-xs font-bold text-indigo-550 dark:text-sky-400">{t.why5}</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    className="w-full px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 text-xs focus:outline-none font-semibold text-indigo-600 dark:text-sky-400"
+                                                    value={formState.why5}
+                                                    onChange={(e) => setFormState(prev => ({ ...prev, why5: e.target.value }))}
+                                                />
+                                            </div>
+
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{t.responsibility}</label>
+                                            <select
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium cursor-pointer"
+                                                value={formState.responsibility}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, responsibility: e.target.value }))}
+                                            >
+                                                {t.responsibilityOpts.map(opt => (
+                                                    <option key={opt} value={opt} className="dark:bg-slate-900">{opt}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Status</label>
+                                            <select
+                                                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-medium cursor-pointer"
+                                                value={formState.status}
+                                                onChange={(e) => setFormState(prev => ({ ...prev, status: e.target.value }))}
+                                            >
+                                                {t.statusOpts.map(st => (
+                                                    <option key={st} value={st} className="dark:bg-slate-900">{st}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
+                                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">Action Plan & PIC</h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="space-y-3">
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.tempAction}</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Tindakan sementara..."
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none text-slate-900 dark:text-white"
+                                                        value={formState.temp_action}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, temp_action: e.target.value }))}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.tempPic}</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Temporary action PIC..."
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none text-slate-900 dark:text-white"
+                                                        value={formState.temp_pic}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, temp_pic: e.target.value }))}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-3">
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.permAction}</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Tindakan permanen..."
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none text-slate-900 dark:text-white"
+                                                        value={formState.perm_action}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, perm_action: e.target.value }))}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.permPic}</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Permanent action PIC..."
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm focus:outline-none text-slate-900 dark:text-white"
+                                                        value={formState.perm_pic}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, perm_pic: e.target.value }))}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
+                                        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t.repairRange}</h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.start}</label>
+                                                    <input
+                                                        type="date"
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                                                        value={formState.repair_start_date}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, repair_start_date: e.target.value }))}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">Time</label>
+                                                    <input
+                                                        type="time"
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                                                        value={formState.repair_start_time}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, repair_start_time: e.target.value }))}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">{t.end}</label>
+                                                    <input
+                                                        type="date"
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                                                        value={formState.repair_finish_date}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, repair_finish_date: e.target.value }))}
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-slate-505 mb-1">Time</label>
+                                                    <input
+                                                        type="time"
+                                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                                                        value={formState.repair_finish_time}
+                                                        onChange={(e) => setFormState(prev => ({ ...prev, repair_finish_time: e.target.value }))}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex justify-end gap-3 pt-6 border-t border-slate-100 dark:border-slate-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsModalOpen(false)}
+                                            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition"
+                                        >
+                                            {t.cancel}
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white rounded-xl text-sm font-semibold shadow-lg shadow-indigo-600/20 transition"
+                                        >
+                                            {t.save}
+                                        </button>
+                                    </div>
+
+                                </form>
+
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="hidden print:block print-container p-4 bg-white text-black">
+                        <div className="flex justify-between items-center border-b-2 border-black pb-3 mb-4">
+                            <div className="flex items-center gap-4">
+                                <img 
+                                    src="Screenshot 2026-07-17 210620.jpg" 
+                                    alt="Moriroku Logo" 
+                                    onError={(e) => { e.target.onerror = null; e.target.src = "https://placehold.co/400x200/ffffff/1e293b?text=MORIROKU"; }}
+                                    className="h-14 w-auto object-contain" 
+                                />
+                                <div>
+                                    <div className="text-xl font-bold tracking-widest">MORIROKU</div>
+                                    <div className="text-[10px] font-semibold mt-0.5">PT. MORIROKU TECHNOLOGY INDONESIA</div>
+                                </div>
+                            </div>
+                            <div className="text-right">
+                                <h2 className="text-sm font-black uppercase">SUMMARY PROBLEM REPORT</h2>
+                                <p className="text-[9px] text-slate-700 mt-1">Tanggal Cetak: {new Date().toLocaleDateString('id-ID')} | KPI Success Rate: {stats.kpiSuccessRate}%</p>
+                            </div>
+                        </div>
+
+                        <table className="w-full text-[8px] border-collapse border border-black">
+                            <thead>
+                                <tr className="bg-slate-100">
+                                    <th className="border border-black p-1 text-center font-bold">No.</th>
+                                    <th className="border border-black p-1 text-center font-bold">No. Report</th>
+                                    <th className="border border-black p-1 text-center font-bold">Customer & Model</th>
+                                    <th className="border border-black p-1 text-center font-bold">Part Name / Part No</th>
+                                    <th className="border border-black p-1 text-center font-bold">Occur Date</th>
+                                    <th className="border border-black p-1 text-center font-bold">Phenomena</th>
+                                    <th className="border border-black p-1 text-center font-bold">5-Why Analysis Root Cause</th>
+                                    <th className="border border-black p-1 text-center font-bold">Resp.</th>
+                                    <th className="border border-black p-1 text-center font-bold">Temporary Action</th>
+                                    <th className="border border-black p-1 text-center font-bold">Permanent Action</th>
+                                    <th className="border border-black p-1 text-center font-bold">Repair Start</th>
+                                    <th className="border border-black p-1 text-center font-bold">Repair Finish</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {logs.map((log, index) => (
+                                    <tr key={log.id} className="align-top">
+                                        <td className="border border-black p-1 text-center font-bold">{index + 1}</td>
+                                        <td className="border border-black p-1 font-bold">{log.no_report}</td>
+                                        <td className="border border-black p-1">
+                                            <div className="font-bold">{log.customer || 'Honda'}</div>
+                                            <div className="text-slate-700 font-medium">{log.model || '-'}</div>
+                                        </td>
+                                        <td className="border border-black p-1">
+                                            <div className="font-bold">{log.part_name}</div>
+                                            <div className="font-mono text-[7px] text-slate-600">{log.part_no}</div>
+                                        </td>
+                                        <td className="border border-black p-1 text-center">{log.occur_date}</td>
+                                        <td className="border border-black p-1 font-semibold">{log.phenomena}</td>
+                                        <td className="border border-black p-1 text-[7.5px] leading-snug">
+                                            {log.why1 ? (
+                                                <div className="space-y-0.5">
+                                                    <div><strong>W1:</strong> {log.why1}</div>
+                                                    <div><strong>W2:</strong> {log.why2}</div>
+                                                    <div><strong>W3:</strong> {log.why3}</div>
+                                                    <div><strong>W4:</strong> {log.why4}</div>
+                                                    <div><strong>W5:</strong> {log.why5}</div>
+                                                </div>
+                                            ) : (
+                                                log.root_cause
+                                            )}
+                                        </td>
+                                        <td className="border border-black p-1 text-center font-bold">{log.responsibility}</td>
+                                        <td className="border border-black p-1">
+                                            <div>{log.temp_action || '-'}</div>
+                                            <div className="italic text-[7px] font-semibold">PIC: {log.temp_pic}</div>
+                                        </td>
+                                        <td className="border border-black p-1">
+                                            <div>{log.perm_action || '-'}</div>
+                                            <div className="italic text-[7px] font-semibold">PIC: {log.perm_pic}</div>
+                                        </td>
+                                        <td className="border border-black p-1 text-center">{log.repair_start_date}<br />{log.repair_start_time}</td>
+                                        <td className="border border-black p-1 text-center">{log.repair_finish_date}<br />{log.repair_finish_time}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+
+                        <div className="mt-8 flex justify-end gap-16 text-[9px]">
+                            <div className="text-center w-28">
+                                <p>Dibuat Oleh:</p>
+                                <div className="h-12 border-b border-black"></div>
+                                <p className="mt-1 font-semibold">Mold Maintenance</p>
+                            </div>
+                            <div className="text-center w-28">
+                                <p>Diperiksa Oleh:</p>
+                                <div className="h-12 border-b border-black"></div>
+                                <p className="mt-1 font-semibold">Section Head</p>
+                            </div>
+                            <div className="text-center w-28">
+                                <p>Disetujui Oleh:</p>
+                                <div className="h-12 border-b border-black"></div>
+                                <p className="mt-1 font-semibold">Department Head</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
